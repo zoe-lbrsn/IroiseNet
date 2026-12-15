@@ -74,6 +74,7 @@ button,input,select,textarea{font:inherit;color:inherit}
   <symbol id="i-flask" viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-5 10a1.5 1.5 0 0 0 1.3 2h11.4a1.5 1.5 0 0 0 1.3-2L14 9V3"/><path d="M7.5 15h9"/></symbol>
   <symbol id="i-logout" viewBox="0 0 24 24"><path d="M15 4h4v16h-4M10 16l-4-4 4-4M6 12h10"/></symbol>
   <symbol id="i-hand" viewBox="0 0 24 24"><path d="M7 12V6a1.5 1.5 0 0 1 3 0v5M10 11V4.5a1.5 1.5 0 0 1 3 0V11M13 11V5.5a1.5 1.5 0 0 1 3 0V12M16 12V8.5a1.5 1.5 0 0 1 3 0V14c0 4-3 7-7 7s-6-2-7.5-5L3 12.5A1.5 1.5 0 0 1 5.5 11L7 13"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-8 8H8l-5 2 1.5-5A8 8 0 1 1 21 12z"/><path d="M8 12h.01M12 12h.01M16 12h.01"/></symbol>
   <!-- Illustrations (trait) -->
   <symbol id="d-fish" viewBox="0 0 140 70"><path d="M10 35C26 12 66 6 98 24l26-16-6 27 6 27-26-16C66 64 26 58 10 35z"/><path d="M36 22c10 4 10 22 0 26M52 18c12 6 12 28 0 34M68 18c12 6 12 28 0 34"/><circle cx="26" cy="31" r="3"/><path d="M60 13c6-8 18-10 26-6M60 57c6 6 16 8 22 6"/></symbol>
   <symbol id="d-shell" viewBox="0 0 100 92"><path d="M50 78 9 36a44 44 0 0 1 82 0z"/><path d="M50 78 18 22M50 78 31 13M50 78V9M50 78 69 13M50 78l32-56"/><path d="M38 78h24l-3 10H41z"/></symbol>
@@ -353,6 +354,19 @@ table.t th{color:var(--muted);font-size:.84rem}
 .result .deco{opacity:.14;width:120px;height:110px;right:-10px;bottom:-16px;stroke-width:4}
 .result.dg{background:var(--danger-l);color:var(--danger)}
 .result .i{width:40px;height:40px;display:block;margin:0 auto 6px}
+.chat{margin-top:18px;border:1px solid var(--line);border-radius:14px;background:var(--ecume);overflow:hidden}
+.chat h3{margin:0;padding:14px 14px 10px;display:flex;align-items:center;gap:8px}
+.chat h3 .i{width:20px;height:20px}
+.chat-messages{max-height:240px;overflow-y:auto;padding:0 14px 12px;display:flex;flex-direction:column;gap:10px}
+.chat-message{align-self:flex-start;max-width:85%;padding:9px 12px;border-radius:14px 14px 14px 4px;background:#fff;border:1px solid var(--line)}
+.chat-message.mine{align-self:flex-end;background:var(--accent-l);border-color:var(--eau);border-radius:14px 14px 4px 14px}
+.chat-message b{display:block;font-size:.82rem;color:var(--iroise)}
+.chat-message p{margin:2px 0 4px;overflow-wrap:anywhere}
+.chat-message small{display:block;color:var(--muted);font-size:.72rem}
+.chat-empty{margin:0;padding:8px 0;color:var(--muted);font-size:.9rem;text-align:center}
+.chat-form{display:flex;gap:8px;padding:12px;border-top:1px solid var(--line);background:#fff}
+.chat-form .in{min-width:0;min-height:44px;padding:8px 12px}
+.chat-form .btn{min-height:44px;padding:8px 14px;flex:none}
 .profile-btn{display:flex;align-items:center;gap:14px;width:100%;text-align:left;background:#fff;border:2px solid var(--line);border-radius:14px;padding:12px;cursor:pointer;margin-bottom:10px}
 .profile-btn:hover{border-color:var(--lagon)}
 .profile-btn small{display:block;color:var(--muted)}
@@ -627,13 +641,22 @@ function seed() {
     { id: "s2", lat: 48.3880, lng: -4.3960, type: "volumineux", commentaire: "Deux pneus échoués près de la cale du Passage.", photo: null, auteurId: "b6", date: at(-3, 11) },
     { id: "s3", lat: 48.3545, lng: -4.5710, type: "plastique", commentaire: "Beaucoup de fragments de filets de pêche et de bouteilles en haut de plage.", photo: null, auteurId: "u_lucie", date: at(-2, 15) }
   ];
-  return { v: 1, users, associations, collectes, inscriptions: ins, signalements, currentUserId: null };
+  const messages = [
+    { id: "m1", collecteId: "c1", userId: "b0", texte: "Je peux prendre deux personnes dans ma voiture depuis Brest.", date: at(-1, 18) }
+  ];
+  return { v: 1, users, associations, collectes, inscriptions: ins, signalements, messages, currentUserId: null };
 }
 
 /* ---------- Stockage ---------- */
 let state;
 function load() {
-  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.v === 1) return s; } catch (e) {}
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY));
+    if (s && s.v === 1) {
+      if (!Array.isArray(s.messages)) s.messages = [];
+      return s;
+    }
+  } catch (e) {}
   return seed();
 }
 function save() {
@@ -649,6 +672,7 @@ const colById = id => state.collectes.find(c => c.id === id);
 const isPast = c => new Date(c.fin) < new Date();
 const inscritsDe = cid => state.inscriptions.filter(i => i.collecteId === cid);
 const estInscrit = (cid, u) => !!u && state.inscriptions.some(i => i.collecteId === cid && i.userId === u.id);
+const messagesDe = cid => state.messages.filter(m => m.collecteId === cid).sort((a, b) => new Date(a.date) - new Date(b.date));
 const participations = u => state.inscriptions.filter(i => i.userId === u.id && colById(i.collecteId) && isPast(colById(i.collecteId)));
 const SEUIL_CERTIF = 3;
 const estCertifie = u => participations(u).length >= SEUIL_CERTIF;
@@ -888,6 +912,28 @@ function openCollecte(id) {
         : `<p class="hint" style="margin-top:10px">Vous pourrez saisir le poids ramassé après la collecte.</p>`}
     </div>`;
   }
+  let chat = "";
+  if (!past && (inscrit || peutGerer(c, u))) {
+    const msgs = messagesDe(c.id);
+    chat = `<div class="chat">
+      <h3>${ic("chat")} Discussion de la collecte</h3>
+      <div class="chat-messages" id="chat-messages" aria-live="polite">
+        ${msgs.length ? msgs.map(m => {
+          const auteur = userById(m.userId);
+          return `<div class="chat-message ${m.userId === u.id ? "mine" : ""}">
+            <b>${esc(auteur?.nom || "Participant·e")}</b>
+            <p>${esc(m.texte)}</p>
+            <small>${fmtCourt(m.date)} à ${fmtHeure(m.date)}</small>
+          </div>`;
+        }).join("") : `<p class="chat-empty">Aucun message. Proposez un covoiturage ou posez votre question.</p>`}
+      </div>
+      <form class="chat-form" data-chat-form="${c.id}">
+        <label class="sr" for="chat-input-${c.id}">Votre message</label>
+        <input class="in" id="chat-input-${c.id}" name="message" maxlength="500" placeholder="Écrire un message..." autocomplete="off" required>
+        <button class="btn primary" type="submit">Envoyer</button>
+      </form>
+    </div>`;
+  }
   openSheet(c.titre, `
     <div class="chips" style="margin-top:0"><span class="chip ${c.difficulte}">${cap(c.difficulte)}</span>${past ? `<span class="chip">Terminée</span>` : ""}</div>
     ${c.description ? `<p style="margin-top:12px">${esc(c.description)}</p>` : ""}
@@ -901,7 +947,7 @@ function openCollecte(id) {
     </div>
     ${past ? "" : `<div class="gauge ${n >= c.nbMin ? "full" : ""}"><i style="width:${pct}%"></i></div>
     <p class="gtext" style="margin-bottom:16px">${plural(n, "inscrit")} · minimum ${c.nbMin}${n >= c.nbMin ? " · la collecte est confirmée" : ""}</p>`}
-    ${action}${gestion}`);
+    ${action}${gestion}${chat}`);
 }
 function inscrire(id) {
   const u = me();
@@ -916,6 +962,18 @@ function desinscrire(id) {
   state.inscriptions = state.inscriptions.filter(i => !(i.collecteId === id && i.userId === u.id));
   save(); renderAll(); openCollecte(id);
   toast("Vous êtes désinscrit·e.");
+}
+function envoyerMessage(f) {
+  const cid = f.dataset.chatForm, c = colById(cid), u = me();
+  const texte = f.elements.message.value.trim();
+  if (!c || !u || (!estInscrit(cid, u) && !peutGerer(c, u))) return toast("Vous devez participer à la collecte pour écrire ici.", "err");
+  if (!texte) return;
+  state.messages.push({ id: uid("m"), collecteId: cid, userId: u.id, texte, date: new Date().toISOString() });
+  save(); openCollecte(cid);
+  setTimeout(() => {
+    const messages = $("#chat-messages");
+    if (messages) messages.scrollTop = messages.scrollHeight;
+  }, 0);
 }
 
 /* ---------- Signaler (US6) ---------- */
@@ -1272,6 +1330,7 @@ document.addEventListener("submit", e => {
     return toast("Compte créé. Bienvenue dans la communauté.", "ok");
   }
   if (f.id === "form-collecte") return creerCollecte(e);
+  if (f.dataset.chatForm) return envoyerMessage(f);
   if (f.dataset.kgForm) return enregistrerKg(f);
   if (f.id === "form-asso") {
     state.associations.push({ id: uid("a"), nom: $("#as-nom").value.trim(), commune: $("#as-com").value.trim() });
